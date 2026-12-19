@@ -14,6 +14,7 @@ The helpers already avoid most of this. It matters when you call the Figma API d
 | Reaction destination refused | The target is on another page. A prototype link stays inside one page |
 | The 4th page is refused | Free plan: three pages per file, and one mode per variable collection, so no dark mode by modes |
 | `.` `{` `}` `$` refused | Characters that are not allowed in variable names |
+| Scripter opens on a connection error | Its window is loaded from `scripter.rsms.me` (GitHub Pages) and the network of the person cannot reach it: another network or a VPN |
 
 ## Silent surprises
 

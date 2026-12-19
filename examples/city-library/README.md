@@ -20,6 +20,8 @@ Each step of the mockups is a script. You paste it into **Scripter**, a free Fig
 
 You can run the same step twice: it says that it is already done and changes nothing.
 
+If Scripter opens on « The connection has timed out », your network cannot reach `scripter.rsms.me`, where the plugin loads its window from. Your file is fine: try another network or a VPN, then open Scripter again.
+
 ## Steps
 
 Run them in this order. Each one needs the ones before it.

@@ -20,6 +20,8 @@ Chaque étape des maquettes est un script. Vous le collez dans **Scripter**, un 
 
 Vous pouvez relancer une étape : elle dit qu’elle est déjà faite et ne change rien.
 
+Si Scripter s’ouvre sur « Le délai d’attente est dépassé », votre réseau n’arrive pas à joindre `scripter.rsms.me`, d’où vient la fenêtre du plugin. Votre fichier n’a rien : essayez un autre réseau ou un VPN, puis rouvrez Scripter.
+
 ## Les étapes
 
 Lancez-les dans cet ordre. Chacune a besoin des précédentes.
