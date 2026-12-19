@@ -1,0 +1,21 @@
+{
+  "name": "figma-scripter",
+  "version": "0.1.0",
+  "description": "Agent skill that lets coding agents design complete Figma mockups on a free plan: variables, text styles, components, screens and prototype links, drawn by tested scripts that you paste into the free Scripter plugin.",
+  "author": {
+    "name": "Chris-Manuelpipo",
+    "url": "https://github.com/Chris-Manuelpipo"
+  },
+  "homepage": "https://github.com/Chris-Manuelpipo/figma-scripter",
+  "repository": "https://github.com/Chris-Manuelpipo/figma-scripter",
+  "license": "MIT",
+  "keywords": [
+    "figma",
+    "mockup",
+    "design-system",
+    "design-tokens",
+    "prototype",
+    "scripter",
+    "ui"
+  ]
+}

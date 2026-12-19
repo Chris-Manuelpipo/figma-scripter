@@ -1,0 +1,15 @@
+{
+  "name": "figma-scripter",
+  "description": "Figma mockups for coding agents.",
+  "owner": {
+    "name": "Chris-Manuelpipo",
+    "url": "https://github.com/Chris-Manuelpipo"
+  },
+  "plugins": [
+    {
+      "name": "figma-scripter",
+      "source": "./",
+      "description": "Agent skill that lets coding agents design complete Figma mockups on a free plan: variables, text styles, components, screens and prototype links, drawn by tested scripts that you paste into the free Scripter plugin."
+    }
+  ]
+}

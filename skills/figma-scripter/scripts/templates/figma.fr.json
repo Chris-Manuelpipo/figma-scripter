@@ -1,0 +1,96 @@
+{
+  "file": "Mon appli · Maquettes",
+  "locale": "fr",
+  "pages": ["Composants", "Téléphone", "Ordinateur"],
+  "maxPages": 3,
+  "screens": {
+    "Téléphone": { "width": 390, "height": 844 },
+    "Ordinateur": { "width": 1440, "height": 900 }
+  },
+  "cssPrefix": "app",
+  "tokens": {
+    "palette": {
+      "Gris/0": "#ffffff",
+      "Gris/50": "#f4f5f6",
+      "Gris/200": "#dfe2e5",
+      "Gris/500": "#7c858d",
+      "Gris/600": "#59626a",
+      "Gris/900": "#1b2126",
+      "Principal/100": "#e4e9ee",
+      "Principal/700": "#3a4a59",
+      "Rouge/100": "#fdecea",
+      "Rouge/700": "#a8201a",
+      "Gris/Voile": "#1b212680"
+    },
+    "colors": {
+      "Texte/Principal": ["Gris/900", "Titres et texte courant."],
+      "Texte/Secondaire": ["Gris/600", "Détails, aides, dates."],
+      "Texte/Action": ["Principal/700", "Liens et actions secondaires."],
+      "Texte/Sur action": ["Gris/0", "Sur le bouton principal."],
+      "Texte/Danger": ["Rouge/700", "Erreurs et suppressions."],
+      "Fond/Page": ["Gris/50", "Derrière les écrans."],
+      "Fond/Carte": ["Gris/0", "Cartes, champs, panneaux."],
+      "Fond/Action": ["Principal/700", "Le bouton principal : un par écran."],
+      "Fond/Sélection": ["Principal/100", "Élément choisi."],
+      "Fond/Danger": ["Rouge/100", "Derrière un message d’erreur."],
+      "Fond/Voile": ["Gris/Voile", "Derrière une boîte de dialogue."],
+      "Bord/Léger": ["Gris/200", "Cartes et séparateurs."],
+      "Bord/Fort": ["Gris/500", "Champs et boutons secondaires."]
+    },
+    "radius": { "Petit": 8, "Moyen": 12, "Grand": 20, "Plein": 999 },
+    "space": [4, 8, 12, 16, 20, 24, 32, 48],
+    "height": { "Petit bouton": 36, "Bouton": 44, "Grand bouton": 52, "Champ": 48 },
+    "fonts": { "title": "Inter", "body": "Inter" },
+    "text": {
+      "Titre/Écran": { "font": "title", "weight": "Bold", "size": 28, "line": 34, "tracking": -2, "use": "Titre d’un écran.", "sample": "Bonsoir" },
+      "Titre/Section": { "font": "title", "weight": "Bold", "size": 20, "line": 26, "tracking": -1, "use": "Titre d’un bloc.", "sample": "Nouveautés de la semaine" },
+      "Corps/Normal": { "font": "body", "weight": "Regular", "size": 16, "line": 24, "tracking": 0, "use": "Texte courant, valeur des champs.", "sample": "Mettez sur pause et revenez plus tard." },
+      "Corps/Fort": { "font": "body", "weight": "SemiBold", "size": 14, "line": 20, "tracking": 0, "use": "Libellés, noms.", "sample": "Adresse e-mail" },
+      "Corps/Petit": { "font": "body", "weight": "Regular", "size": 14, "line": 20, "tracking": 0, "use": "Détails et aides.", "sample": "Mis à jour il y a 2 min" },
+      "Corps/Légende": { "font": "body", "weight": "Medium", "size": 12, "line": 16, "tracking": 0, "use": "Légendes, badges.", "sample": "Brouillon" },
+      "Bouton/Normal": { "font": "body", "weight": "SemiBold", "size": 15, "line": 20, "tracking": 0, "use": "Boutons.", "sample": "Enregistrer" }
+    },
+    "shadows": {
+      "Ombre/Carte": {
+        "use": "Cartes posées sur la page.",
+        "layers": [
+          { "y": 1, "blur": 3, "color": "Gris/900", "alpha": 0.08 }
+        ]
+      },
+      "Ombre/Flottante": {
+        "use": "Boîtes de dialogue, menus.",
+        "layers": [
+          { "y": 12, "blur": 32, "color": "Gris/900", "alpha": 0.16 }
+        ]
+      }
+    }
+  },
+  "roles": {
+    "text": "Texte/Principal",
+    "muted": "Texte/Secondaire",
+    "page": "Fond/Page",
+    "surface": "Fond/Carte",
+    "border": "Bord/Léger",
+    "accent": "Fond/Action",
+    "title": "Titre/Écran",
+    "heading": "Titre/Section",
+    "body": "Corps/Normal",
+    "small": "Corps/Petit",
+    "strong": "Corps/Fort",
+    "caption": "Corps/Légende"
+  },
+  "contrast": [
+    ["Texte/Principal", "Fond/Page", 4.5],
+    ["Texte/Secondaire", "Fond/Page", 4.5],
+    ["Texte/Secondaire", "Fond/Carte", 4.5],
+    ["Texte/Action", "Fond/Carte", 4.5],
+    ["Texte/Sur action", "Fond/Action", 4.5],
+    ["Texte/Danger", "Fond/Danger", 4.5],
+    ["Bord/Fort", "Fond/Carte", 3]
+  ],
+  "icons": [],
+  "steps": [
+    { "id": "1-foundations", "builtin": "foundations", "title": "Étape 1, pages, couleurs, styles de texte, formes et icônes" }
+  ],
+  "links": {}
+}

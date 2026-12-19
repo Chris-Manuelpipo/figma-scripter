@@ -1,0 +1,96 @@
+{
+  "file": "My app · Mockups",
+  "locale": "en",
+  "pages": ["Components", "Phone", "Desktop"],
+  "maxPages": 3,
+  "screens": {
+    "Phone": { "width": 390, "height": 844 },
+    "Desktop": { "width": 1440, "height": 900 }
+  },
+  "cssPrefix": "app",
+  "tokens": {
+    "palette": {
+      "Grey/0": "#ffffff",
+      "Grey/50": "#f4f5f6",
+      "Grey/200": "#dfe2e5",
+      "Grey/500": "#7c858d",
+      "Grey/600": "#59626a",
+      "Grey/900": "#1b2126",
+      "Main/100": "#e4e9ee",
+      "Main/700": "#3a4a59",
+      "Red/100": "#fdecea",
+      "Red/700": "#a8201a",
+      "Grey/Veil": "#1b212680"
+    },
+    "colors": {
+      "Text/Main": ["Grey/900", "Titles and running text."],
+      "Text/Muted": ["Grey/600", "Details, hints, dates."],
+      "Text/Action": ["Main/700", "Links and secondary actions."],
+      "Text/On action": ["Grey/0", "On the main button."],
+      "Text/Danger": ["Red/700", "Errors and deletions."],
+      "Surface/Page": ["Grey/50", "Behind the screens."],
+      "Surface/Card": ["Grey/0", "Cards, fields, panels."],
+      "Surface/Action": ["Main/700", "The main button: one per screen."],
+      "Surface/Selected": ["Main/100", "Selected item."],
+      "Surface/Danger": ["Red/100", "Behind an error message."],
+      "Surface/Veil": ["Grey/Veil", "Behind a dialog."],
+      "Border/Light": ["Grey/200", "Cards and separators."],
+      "Border/Strong": ["Grey/500", "Fields and secondary buttons."]
+    },
+    "radius": { "Small": 8, "Medium": 12, "Large": 20, "Full": 999 },
+    "space": [4, 8, 12, 16, 20, 24, 32, 48],
+    "height": { "Small button": 36, "Button": 44, "Large button": 52, "Field": 48 },
+    "fonts": { "title": "Inter", "body": "Inter" },
+    "text": {
+      "Title/Screen": { "font": "title", "weight": "Bold", "size": 28, "line": 34, "tracking": -2, "use": "Title of a screen.", "sample": "Good evening" },
+      "Title/Section": { "font": "title", "weight": "Bold", "size": 20, "line": 26, "tracking": -1, "use": "Title of a block.", "sample": "New this week" },
+      "Text/Body": { "font": "body", "weight": "Regular", "size": 16, "line": 24, "tracking": 0, "use": "Running text, field values.", "sample": "Press pause and come back later." },
+      "Text/Strong": { "font": "body", "weight": "SemiBold", "size": 14, "line": 20, "tracking": 0, "use": "Labels, names.", "sample": "Email address" },
+      "Text/Small": { "font": "body", "weight": "Regular", "size": 14, "line": 20, "tracking": 0, "use": "Details and hints.", "sample": "Updated 2 minutes ago" },
+      "Text/Caption": { "font": "body", "weight": "Medium", "size": 12, "line": 16, "tracking": 0, "use": "Captions, badges.", "sample": "Draft" },
+      "Button/Normal": { "font": "body", "weight": "SemiBold", "size": 15, "line": 20, "tracking": 0, "use": "Buttons.", "sample": "Save" }
+    },
+    "shadows": {
+      "Shadow/Card": {
+        "use": "Cards on the page.",
+        "layers": [
+          { "y": 1, "blur": 3, "color": "Grey/900", "alpha": 0.08 }
+        ]
+      },
+      "Shadow/Floating": {
+        "use": "Dialogs, menus.",
+        "layers": [
+          { "y": 12, "blur": 32, "color": "Grey/900", "alpha": 0.16 }
+        ]
+      }
+    }
+  },
+  "roles": {
+    "text": "Text/Main",
+    "muted": "Text/Muted",
+    "page": "Surface/Page",
+    "surface": "Surface/Card",
+    "border": "Border/Light",
+    "accent": "Surface/Action",
+    "title": "Title/Screen",
+    "heading": "Title/Section",
+    "body": "Text/Body",
+    "small": "Text/Small",
+    "strong": "Text/Strong",
+    "caption": "Text/Caption"
+  },
+  "contrast": [
+    ["Text/Main", "Surface/Page", 4.5],
+    ["Text/Muted", "Surface/Page", 4.5],
+    ["Text/Muted", "Surface/Card", 4.5],
+    ["Text/Action", "Surface/Card", 4.5],
+    ["Text/On action", "Surface/Action", 4.5],
+    ["Text/Danger", "Surface/Danger", 4.5],
+    ["Border/Strong", "Surface/Card", 3]
+  ],
+  "icons": [],
+  "steps": [
+    { "id": "1-foundations", "builtin": "foundations", "title": "Step 1, pages, colours, text styles, shapes and icons" }
+  ],
+  "links": {}
+}
