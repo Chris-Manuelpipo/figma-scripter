@@ -18,6 +18,8 @@ Chaque étape des maquettes est un script. Vous le collez dans **Scripter**, un 
    - un message rouge qui commence par « Erreur » : le script a effacé tout ce qu’il avait commencé. Copiez le message et envoyez-le à votre agent.
 6. Faites une capture du résultat et envoyez-la à votre agent. Il ne voit pas votre fichier Figma.
 
+Si Scripter affiche une barre jaune ou rouge qui parle d’un « unexpected token », le collage est sans doute incomplet ou abîmé : rien n’a été lancé. Videz l’éditeur, recopiez le fichier en entier et collez-le une seule fois.
+
 Vous pouvez relancer une étape : elle dit qu’elle est déjà faite et ne change rien.
 
 Si Scripter s’ouvre sur « Le délai d’attente est dépassé », votre réseau n’arrive pas à joindre `scripter.rsms.me`, d’où vient la fenêtre du plugin. Votre fichier n’a rien : essayez un autre réseau ou un VPN, puis rouvrez Scripter.

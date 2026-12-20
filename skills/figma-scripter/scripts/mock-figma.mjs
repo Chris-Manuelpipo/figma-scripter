@@ -107,7 +107,7 @@ export function createFigma({ families = [], optical = [], maxPages = 3, startPa
   };
 
   const LAYOUT = ['layoutMode', 'primaryAxisSizingMode', 'counterAxisSizingMode', 'primaryAxisAlignItems', 'counterAxisAlignItems', 'layoutWrap', 'itemSpacing', 'counterAxisSpacing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'layoutGrow', 'layoutAlign', 'layoutPositioning', 'textAutoResize', 'textAlignHorizontal', 'characters', 'fontName', 'textStyleId', '__size', '__line', 'x', 'y', 'width', 'height', 'visible'];
-  const LOOK = ['fills', 'strokes', 'strokeWeight', 'strokeTopWeight', 'strokeRightWeight', 'strokeBottomWeight', 'strokeLeftWeight', 'strokeAlign', 'opacity', 'cornerRadius', 'topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius', 'clipsContent', 'effectStyleId', 'effects', 'constraints', 'overflowDirection', '__svg', '__box'];
+  const LOOK = ['fills', 'strokes', 'strokeWeight', 'strokeTopWeight', 'strokeRightWeight', 'strokeBottomWeight', 'strokeLeftWeight', 'strokeAlign', 'opacity', 'cornerRadius', 'topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius', 'clipsContent', 'effectStyleId', 'effects', 'constraints', 'overflowDirection', '__svg', '__box', '__kept'];
   const copyProps = (from, to, list) => { for (const k of list) if (k in from) to[k] = from[k]; };
 
   const checkPaint = (n, t, v) => {
@@ -141,7 +141,11 @@ export function createFigma({ families = [], optical = [], maxPages = 3, startPa
         // The linked layer takes the default value of the property: it is shared by every variant.
         if (field === 'characters') { needFont(t); t.characters = d.defaultValue; }
         if (field === 'visible') t.visible = d.defaultValue;
-        if (field === 'mainComponent') rebuild(n, registry.get(d.defaultValue), true);
+        if (field === 'mainComponent') { // seen in Figma: the icon goes back to the colours of its component, but the old ones are remembered
+          const old = t.children.map((k) => colorOf(raw(k)));
+          rebuild(n, registry.get(d.defaultValue), true, true);
+          t.children.forEach((k, i) => { if (old[i]) raw(k).__kept = old[i]; });
+        }
       }
     },
     isExposedInstance(n, t) {
@@ -194,20 +198,20 @@ export function createFigma({ families = [], optical = [], maxPages = 3, startPa
     return c;
   };
   // An instance that changes component (variant, icon) takes its new content and keeps its place, and its size if it was set.
-  function rebuild(i, comp, keepSize) {
+  const colorOf = (r) => r.__kept || (r.strokes.length ? r.strokes : r.fills);
+  function rebuild(i, comp, keepSize, plain) {
     const t = raw(i), s = comp && raw(comp);
     if (!s || s.type !== 'COMPONENT') fail(`A component is expected for « ${t.name} »`);
     for (const k of t.children) raw(k).removed = true;
     const keep = {}; for (const k of ['x', 'y', 'layoutGrow', 'layoutAlign', 'layoutPositioning', 'visible', 'name', 'componentPropertyReferences']) keep[k] = t[k];
     const before = { w: t.width, h: t.height, p: t.primaryAxisSizingMode, c: t.counterAxisSizingMode };
-    // Figma keeps the colour of a swapped icon when its layers have the same names.
+    // Seen in Figma: a swapped icon keeps its colours shape by shape, when the names match. A shape in excess takes the colour of the new icon.
     const isIcon = (r) => r.children.length > 0 && r.children.every((k) => raw(k).__svg);
-    const old = isIcon(t) && isIcon(s) && raw(t.children[0]).name === raw(s.children[0]).name ? raw(t.children[0]) : null;
-    const tone = old && (old.strokes.length ? old.strokes : old.fills);
+    const old = !plain && isIcon(t) && isIcon(s) ? t.children.map((k) => ({ name: raw(k).name, color: colorOf(raw(k)) })) : [];
     t.children.length = 0;
     copyProps(s, t, LAYOUT); copyProps(s, t, LOOK); Object.assign(t, keep); t.mainComponent = comp;
     for (const k of s.children) copySub(k, i);
-    if (tone && tone.length) for (const k of t.children.map(raw)) { if (k.strokes.length) k.strokes = tone; if (k.fills.length) k.fills = tone; }
+    t.children.map(raw).forEach((k, j) => { const o = old[j]; if (o && o.name === k.name && o.color.length) { if (k.strokes.length) k.strokes = o.color; if (k.fills.length) k.fills = o.color; } });
     if (keepSize && s.width > 0 && s.height > 0) {
       if (!isAuto(t)) { const rx = before.w / s.width, ry = before.h / s.height; for (const d of descendants(t)) { const q = raw(d); q.x *= rx; q.y *= ry; q.width *= rx; q.height *= ry; } }
       t.width = before.w; t.height = before.h; t.primaryAxisSizingMode = before.p; t.counterAxisSizingMode = before.c;
@@ -220,7 +224,7 @@ export function createFigma({ families = [], optical = [], maxPages = 3, startPa
       const r = raw(d), refs = r.componentPropertyReferences; if (!refs || r.removed) continue;
       if (refs.characters === k) r.characters = v;
       if (refs.visible === k) r.visible = v;
-      if (refs.mainComponent === k) rebuild(d, registry.get(v), true);
+      if (refs.mainComponent === k && r.mainComponent !== registry.get(v)) rebuild(d, registry.get(v), true);
     }
     touch(t);
   };
@@ -402,6 +406,7 @@ export function createFigma({ families = [], optical = [], maxPages = 3, startPa
         if (t.removed) fail(`in set_${String(p)}: The node with id ${t.id} does not exist`);
         if (READONLY.includes(p)) fail(`in set_${String(p)}: no setter for property (« ${t.name} »)`);
         if (CHECK[p]) CHECK[p](n, t, v);
+        if (t.__kept && (p === 'strokes' || p === 'fills')) { if (JSON.stringify(v) === JSON.stringify(t.__kept)) return true; delete t.__kept; } // seen in Figma: the remembered colour, set again, changes nothing
         touch(t);
         if (p === 'layoutSizingHorizontal' || p === 'layoutSizingVertical') { setSizing(t, p === 'layoutSizingHorizontal' ? 'H' : 'V', v); return true; }
         if (p === 'layoutMode' && v !== 'NONE' && t.layoutMode === 'NONE') { t.primaryAxisSizingMode = 'AUTO'; t.counterAxisSizingMode = 'AUTO'; }

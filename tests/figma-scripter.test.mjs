@@ -6,6 +6,7 @@ import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync }
 import { cpus, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cleanSvg } from '../skills/figma-scripter/scripts/config.mjs';
 import { createFigma } from '../skills/figma-scripter/scripts/mock-figma.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url)), SKILL = join(ROOT, 'skills/figma-scripter'), EXAMPLE = join(ROOT, 'examples/city-library');
@@ -71,5 +72,30 @@ test('the fake Figma refuses what Figma refuses', async () => {
   assert.throws(() => { button.children[0].children[0].componentPropertyReferences = { visible: key }; }, /instance sublayer/);
   const there = figma.createFrame(); figma.root.children[1].appendChild(there);
   await assert.rejects(async () => loose.setReactionsAsync([{ trigger: { type: 'ON_CLICK' }, actions: [{ type: 'NODE', destinationId: there.id, navigation: 'NAVIGATE', transition: null, preserveScrollPosition: false }] }]));
+});
+
+test('icons keep one colour when they are linked and swapped', async (t) => {
+  const d = copy(t);
+  addStep(d, '6-colours', `const p = await openPage('Phone');
+if (p.children.some((n) => n.name === 'colours')) return alreadyDone('colours');
+const box = col('colours', 8); box.y = 5000;
+const expect = (n, name) => {
+  const c = [...new Set(n.findAll((x) => x.type !== 'INSTANCE' && x.name === 'shape').map((x) => x.strokes[0].boundVariables.color.id))];
+  if (c.length !== 1 || c[0] !== variable(name).id) throw new Error('wrong colour in ' + n.name + ', expected ' + name);
+};
+expect(variant(lib('Tab'), { Active: 'Yes' }), 'Text/Action');
+for (const i of ['house', 'library', 'users', 'check']) expect(add(box, use('Tab', { Active: 'Yes', Icon: i })), 'Text/Action');
+for (const [type, c] of [['Primary', 'Text/On action'], ['Danger', 'Text/Danger']]) expect(add(box, use('Button', { Type: type, 'Has icon': true, Icon: 'plus' })), c);
+`);
+  const r = await cli(d, 'test', '-v'); assert.equal(r.code, 0, r.out); assert.match(r.out, /Already done \(colours\)/);
+});
+
+test('outline icons become one path', () => {
+  const svg = (s) => cleanSvg(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${s}</svg>`, 'x'), d = (s) => svg(s).match(/ d="([^"]*)"/)[1];
+  assert.equal(d('<path d="m16 6 4 14"/><path d="M12 6v14"/>'), 'M16 6l4 14M12 6v14');
+  assert.equal(d('<path d="m9-3h4"/><path d="m1.5.5"/>'), 'M9 -3h4M1.5 .5');
+  assert.equal(d('<line x1="1" y1="2" x2="3" y2="4"/><rect x="1" y="2" width="3" height="4"/>'), 'M1 2L3 4M1 2h3v4h-3z');
+  assert.equal(svg('<circle cx="12" cy="12" r="10"/><path d="M1 1h2"/>').match(/<path/g).length, 1);
+  assert.equal(svg('<path d="M1 1h2" fill="#000"/><path d="M1 1h2"/>').match(/<path/g).length, 2);
 });
 });

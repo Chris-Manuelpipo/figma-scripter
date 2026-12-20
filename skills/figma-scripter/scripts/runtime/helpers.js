@@ -116,7 +116,17 @@
   const grid = (parent, w, gx = 16, gy = gx, name = 'grid') => { const r = add(parent, row(name, gx)); r.counterAxisAlignItems = 'MIN'; r.layoutWrap = 'WRAP'; r.resize(w, 10); r.primaryAxisSizingMode = 'FIXED'; r.counterAxisSizingMode = 'AUTO'; return space(r, 'counterAxisSpacing', gy); };
 
   // Icons: « Icon/name » components, outline or solid.
-  const tint = (n, color) => { for (const v of n.findAll((x) => x.type !== 'TEXT' && 'strokes' in x && x.type !== 'INSTANCE')) { if (v.strokes.length) v.strokes = [paint(color)]; if (Array.isArray(v.fills) && v.fills.length) v.fills = [paint(color)]; } return n; };
+  // Figma ignores a colour that it remembers from before a link, even when another one is shown: a throwaway colour goes first.
+  const NO_COLOR = [{ type: 'SOLID', color: { r: 1, g: 0, b: 1 } }];
+  const tint = (n, color) => {
+    for (const v of n.findAll((x) => x.type !== 'TEXT' && 'strokes' in x && x.type !== 'INSTANCE')) {
+      if (v.strokes.length) { v.strokes = NO_COLOR; v.strokes = [paint(color)]; }
+      if (Array.isArray(v.fills) && v.fills.length) { v.fills = NO_COLOR; v.fills = [paint(color)]; }
+    }
+    if (n.type === 'INSTANCE') n.setPluginData('color', color); // read again by set()
+    return n;
+  };
+  const iconsOf = (root) => { const out = [], queue = [...root.children]; while (queue.length) { const n = queue.shift(); if (n.type === 'INSTANCE') { if (n.name === 'icon') out.push(n); } else if ('children' in n) queue.push(...n.children); } return out; };
   const icon = (name, size = 20, color = ROLE.text) => { const i = pick(ICONS, name, 'Icon').createInstance(); i.name = 'icon'; if (size !== 24) i.rescale(size / 24); return tint(i, color); };
 
   // Components. Links of properties never go through findOne: it enters nested instances, and Figma then refuses the link.
@@ -149,7 +159,13 @@
       if (d.type === 'VARIANT' && !d.variantOptions.includes(v)) throw new Error('« ' + owner.name + ' »: ' + name + ' = « ' + v + ' » does not exist. Known: ' + d.variantOptions.join(', '));
       out[key] = d.type === 'INSTANCE_SWAP' ? pick(ICONS, v, 'Icon').id : d.type === 'TEXT' ? typo(v) : v;
     }
-    inst.setProperties(out); return inst;
+    inst.setProperties(out);
+    // A new icon or a new variant: the icons take the colour that the component gives them.
+    if (Object.keys(out).some((k) => ['VARIANT', 'INSTANCE_SWAP'].includes(defs[k].type))) {
+      const models = iconsOf(inst.mainComponent), mine = iconsOf(inst);
+      mine.forEach((n, i) => { const color = models[i] && models[i].getPluginData('color'); if (color && models.length === mine.length) tint(n, color); });
+    }
+    return inst;
   };
   const use = (comp, values = {}) => {
     const c = typeof comp === 'string' ? lib(comp) : comp;

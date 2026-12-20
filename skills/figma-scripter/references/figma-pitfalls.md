@@ -21,9 +21,10 @@ The helpers already avoid most of this. It matters when you call the Figma API d
 - **A TEXT property has one default value for the whole set.** If the variants must show different texts
   (« Empty », « Error »), each needs its own property, or they all show the last one.
 - **Linking an icon to a property resets its colours** to those of the main component. Call `tint` after
-  `bind`.
-- **Swapping an icon keeps the colour only if the layer names match** between the two icons. This is why
-  all the shapes of the icons are called `shape`: do not rename them.
+  `bind`. Setting the same colour as before the link does nothing: `tint` goes through another colour first.
+- **Swapping an icon keeps the colour shape by shape, and only if the layer names match.** Two icons with a
+  different number of shapes end up half coloured. This is why outline icons are merged into one path
+  called `shape`: do not split or rename it. `use` and `set` also put the colour back.
 - **Two-tone icons** carry an opacity on one shape that does not survive a swap with a one-tone icon. Use
   one style of icons.
 - **A clipped frame cuts the shadows** of its children. Only screens and tables clip.

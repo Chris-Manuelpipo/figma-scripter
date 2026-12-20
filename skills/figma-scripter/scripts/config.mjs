@@ -26,6 +26,31 @@ const SCOPES = { Text: 'text', Texte: 'text', Surface: 'surface', Background: 's
 const COLOR_ROLES = ['text', 'muted', 'page', 'surface', 'border', 'accent'], STYLE_ROLES = ['title', 'heading', 'body', 'small', 'strong', 'caption'];
 export const BUILTIN = ['foundations', 'links'];
 
+// Outline icons become one single path: when an icon is swapped, Figma carries the colour over shape by shape,
+// so two icons with a different number of shapes would end up half coloured.
+const NUM = '[-+]?(?:\\d*\\.\\d+|\\d+\\.?)(?:e[-+]?\\d+)?';
+function outline(tag, a) {
+  const n = (k, d = 0) => (a[k] === undefined ? d : Number(a[k])), oval = (cx, cy, rx, ry) => `M${cx - rx} ${cy}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0z`;
+  if (tag === 'circle') return oval(n('cx'), n('cy'), n('r'), n('r'));
+  if (tag === 'ellipse') return oval(n('cx'), n('cy'), n('rx'), n('ry'));
+  if (tag === 'line') return `M${n('x1')} ${n('y1')}L${n('x2')} ${n('y2')}`;
+  if (tag === 'polyline' || tag === 'polygon') return `M${a.points.trim()}${tag === 'polygon' ? 'z' : ''}`;
+  if (tag === 'rect') {
+    const x = n('x'), y = n('y'), w = n('width'), h = n('height'), rx = Math.min(n('rx', n('ry')), w / 2), ry = Math.min(n('ry', n('rx')), h / 2);
+    if (!rx || !ry) return `M${x} ${y}h${w}v${h}h${-w}z`;
+    const c = (dx, dy) => `a${rx} ${ry} 0 0 1 ${dx} ${dy}`;
+    return `M${x + rx} ${y}h${w - 2 * rx}${c(rx, ry)}v${h - 2 * ry}${c(-rx, ry)}h${2 * rx - w}${c(-rx, -ry)}v${2 * ry - h}${c(rx, -ry)}z`;
+  }
+  // A path that starts with a relative « m »: its first point is absolute, what follows it without a letter is relative.
+  return a.d.trim().replace(new RegExp(`^m\\s*(${NUM})[\\s,]*(${NUM})[\\s,]*(?=([-+.\\d])?)`), (_, x, y, more) => `M${x} ${y}${more ? 'l' : ''}`);
+}
+function onePath(body) {
+  const shapes = [...body.matchAll(/<(\w+)\b([^>]*?)\/?>(?:<\/\1>)?/g)].map((m) => [m[1], Object.fromEntries([...m[2].matchAll(/([\w-]+)="([^"]*)"/g)].map((x) => [x[1], x[2]]))]);
+  const LOOK = ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'opacity', 'transform'], look = (a) => JSON.stringify(LOOK.map((k) => a[k]));
+  if (shapes.length < 2 || body.replace(/<[^>]*>/g, '').trim() || shapes.some(([tag, a]) => !/^(path|circle|ellipse|line|polyline|polygon|rect)$/.test(tag) || a.fill !== 'none' || a.transform || look(a) !== look(shapes[0][1]))) return body;
+  return `<path d="${shapes.map(([tag, a]) => outline(tag, a)).join('')}"${LOOK.filter((k) => shapes[0][1][k]).map((k) => ` ${k}="${shapes[0][1][k]}"`).join('')}/>`;
+}
+
 // Puts the presentation attributes of the root on each shape, so that Figma does not depend on inheritance.
 export function cleanSvg(svg, name) {
   const s = svg.replace(/<\?xml[\s\S]*?\?>|<!--[\s\S]*?-->|<title>[\s\S]*?<\/title>/g, '').trim();
@@ -38,7 +63,7 @@ export function cleanSvg(svg, name) {
   const inherit = ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin'].map((a) => [a, attr(a)]).filter(([, v]) => v);
   const body = root[2].replace(/<(path|circle|ellipse|rect|line|polyline|polygon)\b([^>]*?)(\/?)>/g, (_, tag, rest, close) =>
     `<${tag}${rest.trimEnd()}${inherit.filter(([a]) => !new RegExp(`\\s${a}=`).test(rest)).map(([a, v]) => ` ${a}="${v}"`).join('')}${close}>`);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="${box}">${body}</svg>`.replace(/currentColor/g, '#000000').replace(/\s+/g, ' ');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="${box}">${onePath(body)}</svg>`.replace(/currentColor/g, '#000000').replace(/\s+/g, ' ');
 }
 
 export const luminance = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => { const x = parseInt(hex.slice(i, i + 2), 16) / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
