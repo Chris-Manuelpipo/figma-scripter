@@ -13,7 +13,7 @@ Tokens · components · screens · prototype links — drawn by tested scripts t
 
 <img src="docs/images/screens.png" alt="Four phone screens of the example, a city library" width="860">
 
-[Install](#install) · [Gallery](#gallery) · [What to ask](#what-to-ask-your-agent) · [How it works](#how-it-works) · [FAQ](#faq)
+[Try it](#try-it-without-an-agent) · [Install](#install) · [What to ask](#what-to-ask-your-agent) · [Gallery](#gallery) · [How it works](#how-it-works) · [FAQ](#faq)
 
 </div>
 
@@ -24,6 +24,29 @@ quota. This skill takes another road: the agent writes a script, tests it in a f
 and you paste it into [Scripter](https://www.figma.com/community/plugin/757836922707087381), a free plugin.
 A few seconds later you have real Figma layers: variables, styles, auto layout, components with
 properties. Not a picture, not an import to clean up.
+
+**What you get in the Figma file**
+
+- **Variables** for colours (named by role, like `Surface/Action`), corners, spacing and heights, plus text
+  and shadow styles.
+- **Components** with variants and properties: change a label or an icon without detaching anything.
+- **Screens** in auto layout, lined up by role, with their empty, error and confirmation states below.
+- **Prototype links**, ready to click through.
+- **Scripts that stay in your repository**, so the mockups can be reviewed, replayed and corrected.
+
+## Try it without an agent
+
+Five minutes, a free Figma account, nothing to install:
+
+1. Create an empty Figma design file and open [Scripter](https://www.figma.com/community/plugin/757836922707087381) in it.
+2. Delete the sample code, paste the whole of
+   [`1-foundations.js`](examples/city-library/scripts/1-foundations.js), press ▶.
+3. Do the same with [`2-components.js`](examples/city-library/scripts/2-components.js),
+   [`3-member-phone.js`](examples/city-library/scripts/3-member-phone.js),
+   [`4-librarian-desktop.js`](examples/city-library/scripts/4-librarian-desktop.js) and
+   [`5-links.js`](examples/city-library/scripts/5-links.js), in this order.
+
+You now have the mockups of an invented city library: 6 components, 8 screens and a clickable prototype.
 
 ## Install
 
@@ -84,6 +107,9 @@ project's `AGENTS.md`.
 - “Here is a screenshot of step 3, the title wraps on two lines.”
 - “Link the screens so that I can click through the prototype.”
 
+A session goes like this: you agree on a visual direction and on the list of screens, the agent gives you one
+script, you paste it and send back a screenshot, the agent checks it and moves on to the next one.
+
 ## Gallery
 
 All of it comes from [`examples/city-library`](examples/city-library), an invented library with six phone
@@ -107,9 +133,6 @@ pasted into Figma.
 
 <img src="docs/images/colors.png" alt="Board of the colour variables" width="620">
 </details>
-
-To try the example: create an empty Figma file, then paste the five files of
-[`examples/city-library/scripts`](examples/city-library/scripts) into Scripter, one after the other.
 
 ## How it works
 
@@ -145,6 +168,10 @@ alone.
 | `check` | contrasts, and API names against the Figma typings |
 | `preview` | draws the screens as SVG or PNG, without Figma |
 
+The previews let the agent look at its own screens and fix them before you see anything. The fake Figma keeps
+the layers in memory, computes their auto layout and draws them as SVG; a browser already on the machine turns
+them into PNG.
+
 ## FAQ
 
 <details>
@@ -164,6 +191,19 @@ history covers the rest.
 </details>
 
 <details>
+<summary><b>Scripter shows a connection error</b></summary>
+
+Its window is loaded from `scripter.rsms.me`, and some networks cannot reach it. Your file is fine: try
+another network or a VPN, then open Scripter again.
+</details>
+
+<details>
+<summary><b>Scripter says “unexpected token”</b></summary>
+
+The paste is probably incomplete. Empty the editor, copy the whole file again and paste it once.
+</details>
+
+<details>
 <summary><b>Can I change things by hand in Figma?</b></summary>
 
 Yes. A step never runs twice and later steps only add or change what they are meant to. Tell your agent
@@ -174,7 +214,8 @@ what you changed.
 <summary><b>What does it not do?</b></summary>
 
 It cannot read your Figma file, so the agent needs your screenshots. Text widths are estimated before the
-real run. On the free plan, Figma allows three pages per file and no light and dark modes in one
+real run, and the fake Figma only knows the part of Figma that mockups need: the real one has the last word. On
+the free plan, Figma allows three pages per file and no light and dark modes in one
 collection.
 </details>
 
@@ -188,7 +229,7 @@ The most useful reports: a script that passed the tests and that Figma refused. 
 
 ## Changelog
 
-**0.1.0** — First version.
+**0.1.0** — First version. The example was run step by step in the real Figma, on a free plan.
 
 ## License
 
