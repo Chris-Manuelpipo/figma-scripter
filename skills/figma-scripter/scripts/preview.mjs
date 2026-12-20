@@ -6,7 +6,8 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const WEIGHT = { regular: 400, medium: 500, semibold: 600, bold: 700, extrabold: 800 };
+const WEIGHT = { thin: 100, extralight: 200, light: 300, regular: 400, medium: 500, semibold: 600, bold: 700, extrabold: 800, black: 900 };
+const weightOf = (font) => WEIGHT[font.style.replace(/\d+pt|italic|\s/gi, '').toLowerCase()] || 400;
 
 /** [{ page, name, x, y, width, height, svg }]: the top-level layers, in the order of the pages. With links, what can be clicked carries data-to. */
 export function drawAll(mock, { links = false } = {}) {
@@ -38,7 +39,7 @@ export function drawAll(mock, { links = false } = {}) {
     if (r.type === 'TEXT') {
       const lh = mock.lineHeight(r), lines = r.textAutoResize === 'WIDTH_AND_HEIGHT' ? r.characters.split('\n') : mock.wrapText(r, r.width);
       const [anchor, tx] = { CENTER: ['middle', r.width / 2], RIGHT: ['end', r.width] }[r.textAlignHorizontal] || (r.textAutoResize === 'WIDTH_AND_HEIGHT' ? hugged(n, r) : null) || ['start', 0];
-      const weight = WEIGHT[r.fontName.style.replace(/\d+pt|\s/g, '').toLowerCase()] || 400;
+      const weight = weightOf(r.fontName);
       parts.push(`<text font-family="'${esc(r.fontName.family)}',Inter,system-ui,sans-serif" font-size="${r.__size}" font-weight="${weight}" text-anchor="${anchor}" ${attr('fill', fill)}>${lines.map((l, i) => `<tspan x="${tx}" y="${(i * lh + lh / 2 + r.__size * 0.35).toFixed(1)}">${esc(l)}</tspan>`).join('')}</text>`);
     } else if (r.__svg) {
       const [bx, by, bw, bh] = r.__box, tone = r.strokes.length ? line : fill;
@@ -63,16 +64,27 @@ export function drawAll(mock, { links = false } = {}) {
   };
   return mock.pages.flatMap((p) => (siblings = p.children).map((n) => {
     const r = raw(n), width = Math.ceil(r.width), height = Math.ceil(r.height); top++; clips = 0;
-    return { page: p.name, name: r.name, x: r.x, y: r.y, width, height, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${draw(n, 0, 0)}</svg>` };
+    return { page: p.name, name: r.name, type: r.type, x: r.x, y: r.y, width, height, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${draw(n, 0, 0)}</svg>` };
   }));
 }
-export function fontsUrl(mock) {
-  const families = [...new Set([...mock.styles.values()].filter((s) => s.type === 'TEXT').map((s) => s.fontName.family))];
-  return families.length ? `https://fonts.googleapis.com/css2?${families.map((f) => 'family=' + encodeURIComponent(f).replace(/%20/g, '+') + ':wght@400;500;600;700;800').join('&')}&display=swap` : '';
+/** One address per family, with the weights that the texts use: Google Fonts refuses a whole request for one missing weight. */
+export function fontUrls(mock) {
+  const used = new Map(), note = (f) => { if (f && f.family) used.set(f.family, (used.get(f.family) || new Set()).add(weightOf(f))); };
+  const visit = (n) => { const r = mock.raw(n); if (r.type === 'TEXT') note(r.fontName); r.children.forEach(visit); };
+  for (const p of mock.pages) p.children.forEach(visit);
+  return [...used].map(([family, weights]) => `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family).replace(/%20/g, '+')}:wght@${[...weights].sort((x, y) => x - y).join(';')}&display=swap`);
+}
+/** What the viewer needs to show a document. */
+export function describe(mock) {
+  const drawings = drawAll(mock, { links: true });
+  return {
+    fonts: fontUrls(mock),
+    pages: mock.pages.map((p) => ({ name: p.name, frames: drawings.filter((d) => d.page === p.name).map(({ page, ...d }) => d), flows: p.flowStartingPoints.map((s) => ({ name: s.name, to: (p.children.find((n) => n.id === s.nodeId) || {}).name })).filter((s) => s.to) })),
+  };
 }
 
 export function writePreview(mock, dir, filter) {
-  const url = fontsUrl(mock), fonts = url ? `<style>@import url('${esc(url)}');</style>` : '';
+  const fonts = `<style>${fontUrls(mock).map((url) => `@import url('${esc(url)}');`).join('')}</style>`;
   rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
   const files = [];
   for (const d of drawAll(mock)) {

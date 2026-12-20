@@ -12,11 +12,12 @@ export const WEIGHTS = ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold'];
 /**
  * @param {object} o
  * @param {string[]} o.families   font families available besides Inter
+ * @param {boolean} o.anyFont     accept every font, for scripts whose fonts are not known in advance
  * @param {string[]} o.optical    families that only exist with optical sizes ("24pt Bold")
  * @param {number}   o.maxPages   page limit of the plan
  * @param {string[]} o.startPages pages that already exist, instead of one empty "Page 1"
  */
-export function createFigma({ families = [], optical = [], maxPages = 3, startPages = null } = {}) {
+export function createFigma({ families = [], optical = [], anyFont = false, maxPages = 3, startPages = null } = {}) {
   const fail = (m) => { throw new Error(m); };
 
   // ---------- Fonts ----------
@@ -262,6 +263,7 @@ export function createFigma({ families = [], optical = [], maxPages = 3, startPa
     },
     findOne(n, t, f) { for (const d of descendants(n)) if (f(d)) return d; return null; },
     findAll(n, t, f) { return [...descendants(n)].filter((d) => !f || f(d)); },
+    loadAsync: async () => {},
     findAllWithCriteria(n, t, c) { return [...descendants(n)].filter((d) => !c || !c.types || c.types.includes(d.type)); },
     findChild(n, t, f) { return t.children.find(f) || null; },
     findChildren(n, t, f) { return t.children.filter(f || (() => true)); },
@@ -493,7 +495,7 @@ export function createFigma({ families = [], optical = [], maxPages = 3, startPa
     createPage: () => { if (pages.length >= maxPages) fail(`in createPage: The Starter plan only comes with ${maxPages} pages. Upgrade to Professional for unlimited pages.`); const p = create('PAGE', 'Page ' + (pages.length + 1)); pages.push(p); return p; },
     getNodeByIdAsync: async (id) => { const n = registry.get(id); return n && !n.removed ? n : null; },
     listAvailableFontsAsync: async () => fonts.map((f) => ({ fontName: { ...f } })),
-    loadFontAsync: async (f) => { if (!fonts.some((d) => fontKey(d) === fontKey(f))) fail(`The font "${f.family} ${f.style}" could not be loaded`); loaded.add(fontKey(f)); },
+    loadFontAsync: async (f) => { if (!anyFont && !fonts.some((d) => fontKey(d) === fontKey(f))) fail(`The font "${f.family} ${f.style}" could not be loaded`); loaded.add(fontKey(f)); },
     getLocalTextStylesAsync: async () => [...styles.values()].filter((s) => s.type === 'TEXT'),
     getLocalEffectStylesAsync: async () => [...styles.values()].filter((s) => s.type === 'EFFECT'),
     createTextStyle: () => createStyle('TEXT'),
@@ -547,7 +549,8 @@ export function createFigma({ families = [], optical = [], maxPages = 3, startPa
   figma.currentPage = pages[0];
 
   // ---------- Layout ----------
-  const charWidth = (ch) => {
+  const memo = (f) => { const known = new Map(); return (x) => { let v = known.get(x); if (v === undefined) known.set(x, v = f(x)); return v; }; };
+  const charWidth = memo((ch) => {
     if (ch === '\u202f') return 0.18;
     if (/\s/.test(ch)) return 0.27;
     if (/[iljI.,:;'’!|()[\]·]/.test(ch)) return 0.3;
@@ -555,9 +558,10 @@ export function createFigma({ families = [], optical = [], maxPages = 3, startPa
     if (/[mwMW@]/.test(ch)) return 0.86;
     if (/[A-ZÀ-ÖØ-Þ0-9#%&«»]/.test(ch)) return 0.66;
     return 0.56;
-  };
-  const isBold = (r) => /semi|bold|black|heavy/i.test(r.fontName.style);
-  const lineWidth = (s, r) => [...s].reduce((a, ch) => a + charWidth(ch), 0) * r.__size * (isBold(r) ? 1.06 : 1);
+  });
+  const boldStyle = memo((style) => /semi|bold|black|heavy/i.test(style)), isBold = (r) => boldStyle(r.fontName.style);
+  const textWidth = memo((s) => [...s].reduce((a, ch) => a + charWidth(ch), 0));
+  const lineWidth = (s, r) => textWidth(s) * r.__size * (isBold(r) ? 1.06 : 1);
   const lineHeight = (r) => r.__line || Math.round(r.__size * 1.2);
   const wrapText = (r, width) => r.characters.split('\n').flatMap((para) => {
     const out = []; let line = '';
@@ -583,7 +587,7 @@ export function createFigma({ families = [], optical = [], maxPages = 3, startPa
     const gP = r.itemSpacing, gC = r.counterAxisSpacing;
     const fillC = flow.filter((k) => sizing(k, aC) === 'FILL'), fillP = wraps || hugP ? [] : flow.filter((k) => sizing(k, aP) === 'FILL');
     if (!hugC) for (const k of fillC) k[C] = Math.max(0.01, r[C] - mC);
-    for (const k of flow) if (!(hugC && fillC.includes(k))) measure(k);
+    for (const k of flow) if (!(hugC && fillC.includes(k)) && !fillP.includes(k)) measure(k); // the stretched ones are measured once their size is known
     if (fillP.length) {
       const used = flow.filter((k) => !fillP.includes(k)).reduce((a, k) => a + k[P], 0) + gP * (flow.length - 1);
       const share = Math.max(0.01, (r[P] - mP - used) / fillP.length);

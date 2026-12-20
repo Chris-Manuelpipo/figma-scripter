@@ -1,0 +1,23 @@
+{
+  "name": "figma-scripter",
+  "version": "0.2.0",
+  "description": "Design Figma mockups with tested scripts, and see the mockups of any Scripter script in your browser.",
+  "type": "module",
+  "bin": {
+    "figma-scripter": "skills/figma-scripter/scripts/figma-scripter.mjs"
+  },
+  "files": [
+    "skills"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Chris-Manuelpipo/figma-scripter.git"
+  },
+  "license": "MIT"
+}

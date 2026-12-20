@@ -123,14 +123,48 @@ See the mockups in your browser while the agent draws them, before anything goes
 - **redrawn at each change** of a step, an icon or `figma.json`, without losing your place;
 - when a step breaks, the last good drawing stays and the error is shown with its line.
 
-Ask your agent for it, or start it yourself on the example:
+Ask your agent for it, or start it yourself.
+
+### Use the viewer on its own
+
+No agent, no skill, nothing to install: only Node.js. Point it at any folder of Scripter scripts, even ones
+that were not made with figma-scripter:
 
 ```bash
-node skills/figma-scripter/scripts/figma-scripter.mjs view --dir examples/city-library
+npx github:Chris-Manuelpipo/figma-scripter view path/to/scripts
 ```
 
-It runs on your machine only and needs nothing but Node.js. The fonts come from Google Fonts. It is a viewer,
-not an editor: to change a screen, change its step or ask your agent.
+Then open the address it prints. The scripts (`.js` or `.ts`) run in the order of their names: `1`, `1b`, `2`,
+`10`. Save one, and the page is redrawn. To see the example first:
+
+```bash
+git clone https://github.com/Chris-Manuelpipo/figma-scripter && cd figma-scripter
+npx . view examples/city-library
+```
+
+In a project made with the skill, `view` alone is enough from the root of the repository: it finds
+`design/figma`.
+
+<details>
+<summary><b>What it can and cannot draw</b></summary>
+
+- The scripts must create what they use: they start from an empty file, not from yours. A script that looks
+  for a layer you drew by hand does not find it.
+- They must use the `figma` API. The shortcuts of Scripter, such as `Frame()` or `Text()`, are not there,
+  except `print()`.
+- Text widths are estimated, so a line can wrap differently in Figma.
+- If a script fails, its error is shown and the others are still drawn.
+- It is a viewer, not an editor: to change a screen, change its script or ask your agent.
+</details>
+
+<details>
+<summary><b>Is it safe with scripts I did not write?</b></summary>
+
+With Node.js 22.13 or later, a plain folder of scripts runs in a separate process that cannot read or change
+your files nor start programs. With an older version the viewer warns you: open only scripts you trust.
+The steps of a figma-scripter project run without this protection, like any code of your repository. The page
+is only reachable from your machine; the one outside request it makes is for the fonts, from Google Fonts.
+</details>
 
 ## Gallery
 
@@ -189,7 +223,7 @@ alone.
 | `test` | runs them in the fake Figma |
 | `check` | contrasts, and API names against the Figma typings |
 | `preview` | draws the screens as SVG or PNG, without Figma |
-| `view` | opens the mockups and the prototype in the browser, redrawn at each change |
+| `view [folder]` | opens the mockups and the prototype in the browser, redrawn at each change; works on any folder of Scripter scripts |
 
 The previews let the agent look at its own screens and fix them before you see anything. The fake Figma keeps
 the layers in memory, computes their auto layout and draws them as SVG; a browser already on the machine turns
@@ -252,7 +286,8 @@ The most useful reports: a script that passed the tests and that Figma refused. 
 
 ## Changelog
 
-**0.2.0**: local viewer (`view`), with the clickable prototype and live updates. Fixed: the two buttons of a
+**0.2.0**: local viewer (`view`), with the clickable prototype and live updates. It also works on its own, with
+`npx`, on any folder of Scripter scripts. Fixed: the two buttons of a
 dialog led to the same screen, because the link was placed on the whole dialog.
 
 **0.1.0**: first version. The example was run step by step in the real Figma, on a free plan.

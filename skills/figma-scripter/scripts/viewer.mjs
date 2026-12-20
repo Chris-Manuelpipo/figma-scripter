@@ -1,15 +1,16 @@
 // The local viewer: a small server, only reachable from this machine, that redraws the mockups when a source changes.
 import { createServer } from 'node:http';
-import { mkdirSync, readFileSync, watch } from 'node:fs';
+import { readFileSync, watch } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), 'viewer');
 const FILES = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/app.css': ['app.css', 'text/css'], '/icon.svg': ['icon.svg', 'image/svg+xml'] };
 // The drawings come from the project, so nothing in them may run: only the script of the viewer does.
-const POLICY = "default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const POLICY = "default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-export async function startViewer({ draw, dir, port }) {
+/** draw() gives what to show; watched is a list of [folder, test on the name of the file that changed]. */
+export async function startViewer({ draw, watched, port }) {
   const clients = new Set(); let rev = 0, state = { pages: [], problems: [] }, body = '', busy = false, again = false, timer = null;
   const refresh = async () => {
     if (busy) { again = true; return; }
@@ -49,7 +50,6 @@ export async function startViewer({ draw, dir, port }) {
     }
   }
   const changed = () => { clearTimeout(timer); timer = setTimeout(refresh, 120); };
-  for (const d of ['steps', 'icons']) { mkdirSync(join(dir, d), { recursive: true }); watch(join(dir, d), changed); }
-  watch(dir, (_, name) => { if (name === 'figma.json') changed(); }); // not scripts/ nor README.md: each build writes them
+  for (const [dir, test] of watched) watch(dir, (_, name) => { if (!name || test(name)) changed(); });
   return `http://127.0.0.1:${server.address().port}/`;
 }

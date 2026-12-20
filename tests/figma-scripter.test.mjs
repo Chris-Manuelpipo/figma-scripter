@@ -3,11 +3,12 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { get } from 'node:http';
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanSvg } from '../skills/figma-scripter/scripts/config.mjs';
+import { drawFolder, isolated, listScripts } from '../skills/figma-scripter/scripts/scripts-folder.mjs';
 import { createFigma } from '../skills/figma-scripter/scripts/mock-figma.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url)), SKILL = join(ROOT, 'skills/figma-scripter'), EXAMPLE = join(ROOT, 'examples/city-library');
@@ -15,6 +16,15 @@ const cli = (dir, ...args) => new Promise((ok) => execFile(process.execPath, [jo
 const temp = (t) => { const d = mkdtempSync(join(tmpdir(), 'figma-scripter-test-')); t.after(() => rmSync(d, { recursive: true, force: true })); return d; };
 const copy = (t) => { const d = join(temp(t), 'figma'); cpSync(EXAMPLE, d, { recursive: true, filter: (f) => !f.includes('.cache') }); return d; };
 const edit = (file, f) => writeFileSync(file, f(readFileSync(file, 'utf8')));
+const view = async (t, ...args) => {
+  const child = spawn(process.execPath, [join(SKILL, 'scripts/figma-scripter.mjs'), 'view', '--port', '0', ...args]); t.after(() => child.kill());
+  let log = ''; for (const s of [child.stdout, child.stderr]) s.setEncoding('utf8').on('data', (x) => { log += x; });
+  const until = async (f, what) => { for (let i = 0; i < 300; i++) { const v = await f(); if (v) return v; await new Promise((ok) => setTimeout(ok, 100)); } assert.fail(`${what}\n${log}`); };
+  const url = await until(() => (log.match(/http:\/\/127\.0\.0\.1:\d+\//) || [])[0], 'no address');
+  const ask = (path, headers = {}) => new Promise((ok, no) => get(new URL(path, url), { headers }, (r) => { let b = ''; r.setEncoding('utf8').on('data', (x) => { b += x; }).on('end', () => ok({ code: r.statusCode, body: b })); }).on('error', no));
+  const state = async () => JSON.parse((await ask('/state')).body);
+  return { until, ask, state };
+};
 const addStep = (dir, id, js) => { writeFileSync(join(dir, 'steps', id + '.js'), js); edit(join(dir, 'figma.json'), (s) => { const c = JSON.parse(s); c.steps.push({ id, title: id }); return JSON.stringify(c); }); };
 
 describe('figma-scripter', { concurrency: Math.min(4, Math.max(1, cpus().length - 1)) }, () => {
@@ -102,12 +112,7 @@ test('outline icons become one path', () => {
 
 test('the viewer: drawings, links, errors, and only from this machine', async (t) => {
   const d = copy(t), step = join(d, 'steps/4-librarian-desktop.js'), good = readFileSync(step, 'utf8');
-  const child = spawn(process.execPath, [join(SKILL, 'scripts/figma-scripter.mjs'), 'view', '--port', '0', '--dir', d]); t.after(() => child.kill());
-  let log = ''; for (const s of [child.stdout, child.stderr]) s.setEncoding('utf8').on('data', (x) => { log += x; });
-  const until = async (f, what) => { for (let i = 0; i < 300; i++) { const v = await f(); if (v) return v; await new Promise((ok) => setTimeout(ok, 100)); } assert.fail(`${what}\n${log}`); };
-  const url = await until(() => (log.match(/http:\/\/127\.0\.0\.1:\d+\//) || [])[0], 'no address');
-  const ask = (path, headers = {}) => new Promise((ok, no) => get(new URL(path, url), { headers }, (r) => { let b = ''; r.setEncoding('utf8').on('data', (x) => { b += x; }).on('end', () => ok({ code: r.statusCode, body: b })); }).on('error', no));
-  const state = async () => JSON.parse((await ask('/state')).body);
+  const { until, ask, state } = await view(t, '--dir', d);
 
   const s = await state(), phone = s.pages.find((p) => p.name === 'Phone');
   assert.equal(s.error, null); assert.deepEqual(s.problems, []); assert.deepEqual(s.pages.map((p) => p.frames.length), [5, 6, 2]);
@@ -124,5 +129,38 @@ test('the viewer: drawings, links, errors, and only from this machine', async (t
   assert.match(broken.error, /no property « Colour ».*steps\/4-librarian-desktop\.js:\d+/); assert.deepEqual(broken.pages.map((p) => p.frames.length), [5, 6, 2]);
   writeFileSync(step, good.replaceAll("'5 books out, 2 late'", "'Five books out'"));
   await until(async () => { const x = await state(); return !x.error && x.pages[2].frames[0].svg.includes('Five books out'); }, 'the change does not show');
+});
+
+test('the viewer on a plain folder of scripts', async (t) => {
+  const d = temp(t), frame = (name, more = '') => `const f = figma.createFrame(); f.name = '${name}'; f.resize(200, 100); ${more}\n`;
+  writeFileSync(join(d, '10-last.js'), "const f = figma.currentPage.findOne((n) => n.name === 'One'); f.name = 'One, renamed by 10';\n");
+  writeFileSync(join(d, '1-first.js'), frame('One', "await figma.loadFontAsync({ family: 'Roboto Slab', style: 'Bold' }); const x = figma.createText(); x.fontName = { family: 'Roboto Slab', style: 'Bold' }; x.characters = 'Hello'; f.appendChild(x);"));
+  writeFileSync(join(d, '2-broken.js'), "figma.createFrame().name = 'Half';\nthrow new Error('Oh no');\n"); writeFileSync(join(d, 'notes.md'), 'not a script');
+  assert.deepEqual(listScripts(d), ['1-first.js', '2-broken.js', '10-last.js']);
+  const { state, until } = await view(t, d), s = await state();
+  assert.match(s.error, /2-broken\.js.*Oh no/); const names = s.pages[0].frames.map((f) => f.name);
+  assert.ok(names.includes('One, renamed by 10'), 'the scripts after the broken one still run: ' + names); assert.ok(s.fonts.some((f) => f.includes('Roboto+Slab')));
+  writeFileSync(join(d, '2-broken.js'), frame('Two')); // the page follows the folder
+  await until(async () => { const x = await state(); return !x.error && x.pages[0].frames.some((f) => f.name === 'Two'); }, 'the change does not show');
+});
+
+test('a repository is enough, and an empty folder is explained', async (t) => {
+  const root = temp(t); mkdirSync(join(root, 'design')); cpSync(EXAMPLE, join(root, 'design/figma'), { recursive: true, filter: (f) => !f.includes('.cache') });
+  const { state } = await view(t, root); assert.deepEqual((await state()).pages.map((p) => p.frames.length), [5, 6, 2]);
+  const r = await cli(root, 'view', temp(t)); assert.notEqual(r.code, 0); assert.match(r.out, /No script/i);
+});
+
+test('scripts of unknown origin: no file, no network, no endless loop', async (t) => {
+  const d = temp(t), run = async (js, limit) => { writeFileSync(join(d, '1.js'), js); return drawFolder(d, limit); };
+  assert.match((await run("await fetch('https://example.com');")).error, /fetch/);
+  assert.match((await run("const fs = await import('node:fs'); fs.readFileSync('/etc/hosts');")).error, /import/i);
+  assert.match((await run("(() => {}).constructor('return process')().exit(0);")).error || '', /./);
+  if (isolated) assert.match((await run("const p = (() => {}).constructor('return globalThis.process || this.process')(); p.getBuiltinModule('node:fs').readFileSync('/etc/hosts');")).error, /./);
+  await assert.rejects(run('for (;;) {}', 1500), /probably never ends/);
+});
+
+test('the package and the plugin have the same version', () => {
+  const read = (f) => JSON.parse(readFileSync(join(ROOT, f), 'utf8')), p = read('package.json');
+  assert.equal(p.version, read('.claude-plugin/plugin.json').version); assert.ok(readFileSync(join(ROOT, p.bin['figma-scripter']), 'utf8').startsWith('#!/usr/bin/env node'));
 });
 });

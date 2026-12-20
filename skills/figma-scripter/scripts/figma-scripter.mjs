@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // figma-scripter: builds, checks, tests and previews Figma scripts that a person pastes into the Scripter plugin.
 // Node 18 or later, no dependency. Run without arguments for help.
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from './config.mjs';
 import { createFigma } from './mock-figma.mjs';
-import { drawAll, fontsUrl, toPng, writePreview } from './preview.mjs';
+import { describe, toPng, writePreview } from './preview.mjs';
+import { drawFolder, isolated, isScript, listScripts } from './scripts-folder.mjs';
 import { startViewer } from './viewer.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -20,16 +21,18 @@ const HELP = `figma-scripter <command> [--dir design/figma]
   test [--until step] [-v]    run all the steps in the fake Figma: failure and rollback, normal run, second run, layout
   preview [filter] [--png]    draw the screens as SVG, to look at them without Figma (filter: start of a layer name)
                               --png also makes PNG files, with Chrome, Chromium or Edge (or the one in CHROME_PATH)
-  view [--port 4680]          open the mockups in the browser: every page, the clickable prototype, redrawn at each change`;
+  view [folder] [--port 4680] open the mockups in the browser: every page, the clickable prototype, redrawn at each change
+                              folder: a project, or any folder of Scripter scripts, even without figma.json`;
 const args = process.argv.slice(2), flags = {}, rest = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '-v') flags.verbose = true;
+  else if (args[i] === '--help' || args[i] === '-h') { console.log(HELP); process.exit(0); }
   else if (args[i] === '--png') flags.png = true;
   else if (args[i].startsWith('--')) { const v = args[i + 1]; if (v === undefined) die(`${args[i]} needs a value`); flags[args[i].slice(2)] = v; i++; }
   else rest.push(args[i]);
 }
 const [command, ...params] = rest;
-const DIR = resolve(flags.dir || (existsSync('figma.json') ? '.' : 'design/figma'));
+let DIR = resolve(flags.dir || (existsSync('figma.json') ? '.' : 'design/figma'));
 const at = (...p) => join(DIR, ...p);
 function die(m) { console.error('✗ ' + m); process.exit(1); }
 const stop = (m) => { throw new Error(m); }; // for what the viewer also runs: it shows the message and goes on
@@ -193,16 +196,25 @@ async function drawSteps() { // all the steps in one fake file, up to the first 
 }
 async function view() {
   const port = flags.port === undefined ? null : Number(flags.port); if (port !== null && !(Number.isInteger(port) && port >= 0 && port < 65536)) stop('--port: a number from 0 to 65535');
-  loadConfig(DIR); // a missing or broken project is said here, not in the browser
-  const draw = async () => {
-    const { cfg, mock, error } = await drawSteps(), drawings = drawAll(mock, { links: true });
-    return {
-      error, file: cfg.file, locale: cfg.locale, fonts: fontsUrl(mock), steps: cfg.steps.length, problems: error ? [] : mock.problems(),
-      pages: mock.pages.map((p) => ({ name: p.name, frames: drawings.filter((d) => d.page === p.name).map(({ page, ...d }) => d), flows: p.flowStartingPoints.map((s) => ({ name: s.name, to: (p.children.find((n) => n.id === s.nodeId) || {}).name })) })),
-    };
-  };
-  const url = await startViewer({ draw, dir: DIR, port });
-  console.log(`✓ ${url}\nOpen it in a browser. The page follows steps/, icons/ and figma.json. Ctrl + C to stop.`);
+  // « view folder » takes a project, the root of a repository that holds one, or any folder of Scripter scripts.
+  let scripts = flags.scripts; const folder = params[0];
+  if (folder && !scripts) { const project = [folder, join(folder, 'design/figma')].find((d) => existsSync(join(d, 'figma.json'))); if (project) DIR = resolve(project); else scripts = folder; }
+  let url, follows;
+  if (scripts) {
+    const dir = resolve(scripts); if (!existsSync(dir) || !statSync(dir).isDirectory()) stop(`${dir} is not a folder`);
+    const names = listScripts(dir); if (!names.length) stop(`No script (.js or .ts) in ${dir}`);
+    console.log(`${names.length} scripts, run in this order: ${names.join(', ')}`);
+    if (!isolated) console.log('! This version of Node cannot cut the scripts off from your files. Only open scripts that you trust, or use Node 22.13 or later.');
+    url = await startViewer({ draw: () => drawFolder(dir), watched: [[dir, isScript]], port }); follows = 'the folder';
+  } else {
+    if (!existsSync(at('figma.json'))) stop(`No figma.json in ${DIR}. To see a folder of Scripter scripts: figma-scripter view <folder>`);
+    loadConfig(DIR); // a broken project is said here, not in the browser
+    const draw = async () => { const { cfg, mock, error } = await drawSteps(); return { error, file: cfg.file, locale: cfg.locale, problems: error ? [] : mock.problems(), ...describe(mock) }; };
+    for (const d of ['steps', 'icons']) mkdirSync(at(d), { recursive: true });
+    const any = () => true; // in the project itself, only figma.json: each build writes scripts/ and README.md
+    url = await startViewer({ draw, watched: [[at('steps'), any], [at('icons'), any], [DIR, (n) => n === 'figma.json']], port }); follows = 'steps/, icons/ and figma.json';
+  }
+  console.log(`✓ ${url}\nOpen it in a browser. The page follows ${follows}. Ctrl + C to stop.`);
 }
 async function preview() {
   const { mock, error } = await drawSteps(); if (error) stop(error);
