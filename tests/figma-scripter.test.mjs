@@ -1,7 +1,8 @@
 // node --test
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { get } from 'node:http';
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -97,5 +98,31 @@ test('outline icons become one path', () => {
   assert.equal(d('<line x1="1" y1="2" x2="3" y2="4"/><rect x="1" y="2" width="3" height="4"/>'), 'M1 2L3 4M1 2h3v4h-3z');
   assert.equal(svg('<circle cx="12" cy="12" r="10"/><path d="M1 1h2"/>').match(/<path/g).length, 1);
   assert.equal(svg('<path d="M1 1h2" fill="#000"/><path d="M1 1h2"/>').match(/<path/g).length, 2);
+});
+
+test('the viewer: drawings, links, errors, and only from this machine', async (t) => {
+  const d = copy(t), step = join(d, 'steps/4-librarian-desktop.js'), good = readFileSync(step, 'utf8');
+  const child = spawn(process.execPath, [join(SKILL, 'scripts/figma-scripter.mjs'), 'view', '--port', '0', '--dir', d]); t.after(() => child.kill());
+  let log = ''; for (const s of [child.stdout, child.stderr]) s.setEncoding('utf8').on('data', (x) => { log += x; });
+  const until = async (f, what) => { for (let i = 0; i < 300; i++) { const v = await f(); if (v) return v; await new Promise((ok) => setTimeout(ok, 100)); } assert.fail(`${what}\n${log}`); };
+  const url = await until(() => (log.match(/http:\/\/127\.0\.0\.1:\d+\//) || [])[0], 'no address');
+  const ask = (path, headers = {}) => new Promise((ok, no) => get(new URL(path, url), { headers }, (r) => { let b = ''; r.setEncoding('utf8').on('data', (x) => { b += x; }).on('end', () => ok({ code: r.statusCode, body: b })); }).on('error', no));
+  const state = async () => JSON.parse((await ask('/state')).body);
+
+  const s = await state(), phone = s.pages.find((p) => p.name === 'Phone');
+  assert.equal(s.error, null); assert.deepEqual(s.problems, []); assert.deepEqual(s.pages.map((p) => p.frames.length), [5, 6, 2]);
+  assert.deepEqual(phone.flows, [{ name: 'Member', to: 'C1 - Catalogue' }]);
+  const dialog = phone.frames.find((f) => f.name.startsWith('C2b')).svg, to = [...dialog.matchAll(/data-to="([^"]*)"/g)].map((m) => m[1]);
+  assert.deepEqual(to.slice(-2).sort(), ['C2 - Book', 'C3 - My loans'], 'each button of the dialog has its own link');
+
+  for (const f of ['/', '/app.js', '/app.css', '/icon.svg']) assert.equal((await ask(f)).code, 200, f);
+  for (const f of ['/figma.json', '/..%2fviewer.mjs', '/../viewer.mjs', '/constructor']) assert.equal((await ask(f)).code, 404, f);
+  assert.equal((await ask('/state', { Host: 'evil.example' })).code, 403);
+
+  writeFileSync(step, good + "\nuse('Button', { Colour: 'Red' });\n");
+  const broken = await until(async () => { const x = await state(); return x.error && x; }, 'the error does not show');
+  assert.match(broken.error, /no property « Colour ».*steps\/4-librarian-desktop\.js:\d+/); assert.deepEqual(broken.pages.map((p) => p.frames.length), [5, 6, 2]);
+  writeFileSync(step, good.replaceAll("'5 books out, 2 late'", "'Five books out'"));
+  await until(async () => { const x = await state(); return !x.error && x.pages[2].frames[0].svg.includes('Five books out'); }, 'the change does not show');
 });
 });

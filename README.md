@@ -15,7 +15,7 @@ Tokens, components, screens and prototype links, drawn by tested scripts that yo
 
 <img src="docs/images/screens.png" alt="Four phone screens of the example, a city library" width="860">
 
-[Try it](#try-it-without-an-agent) · [Install](#install) · [What to ask](#what-to-ask-your-agent) · [Gallery](#gallery) · [How it works](#how-it-works) · [FAQ](#faq)
+[Try it](#try-it-without-an-agent) · [Install](#install) · [What to ask](#what-to-ask-your-agent) · [Local viewer](#local-viewer) · [Gallery](#gallery) · [How it works](#how-it-works) · [FAQ](#faq)
 
 </div>
 
@@ -112,6 +112,26 @@ project's `AGENTS.md`.
 A session goes like this: you agree on a visual direction and on the list of screens, the agent gives you one
 script, you paste it and send back a screenshot, the agent checks it and moves on to the next one.
 
+## Local viewer
+
+See the mockups in your browser while the agent draws them, before anything goes to Figma:
+
+<img src="docs/images/viewer.png" alt="The local viewer: list of pages and screens, canvas, and a button to play the prototype" width="860">
+
+- every page on one canvas, placed as in Figma, with zoom and a list of screens;
+- the **prototype**, with the same links as in Figma: click through it, go back, restart;
+- **redrawn at each change** of a step, an icon or `figma.json`, without losing your place;
+- when a step breaks, the last good drawing stays and the error is shown with its line.
+
+Ask your agent for it, or start it yourself on the example:
+
+```bash
+node skills/figma-scripter/scripts/figma-scripter.mjs view --dir examples/city-library
+```
+
+It runs on your machine only and needs nothing but Node.js. The fonts come from Google Fonts. It is a viewer,
+not an editor: to change a screen, change its step or ask your agent.
+
 ## Gallery
 
 All of it comes from [`examples/city-library`](examples/city-library), an invented library with six phone
@@ -169,6 +189,7 @@ alone.
 | `test` | runs them in the fake Figma |
 | `check` | contrasts, and API names against the Figma typings |
 | `preview` | draws the screens as SVG or PNG, without Figma |
+| `view` | opens the mockups and the prototype in the browser, redrawn at each change |
 
 The previews let the agent look at its own screens and fix them before you see anything. The fake Figma keeps
 the layers in memory, computes their auto layout and draws them as SVG; a browser already on the machine turns
@@ -230,6 +251,9 @@ node --test        # no dependency to install
 The most useful reports: a script that passed the tests and that Figma refused. Include the red message.
 
 ## Changelog
+
+**0.2.0**: local viewer (`view`), with the clickable prototype and live updates. Fixed: the two buttons of a
+dialog led to the same screen, because the link was placed on the whole dialog.
 
 **0.1.0**: first version. The example was run step by step in the real Figma, on a free plan.
 

@@ -6,7 +6,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from './config.mjs';
 import { createFigma } from './mock-figma.mjs';
-import { toPng, writePreview } from './preview.mjs';
+import { drawAll, fontsUrl, toPng, writePreview } from './preview.mjs';
+import { startViewer } from './viewer.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const HELP = `figma-scripter <command> [--dir design/figma]
@@ -18,7 +19,8 @@ const HELP = `figma-scripter <command> [--dir design/figma]
   check                       build, then compare every Figma API name with the official typings (needs the network once)
   test [--until step] [-v]    run all the steps in the fake Figma: failure and rollback, normal run, second run, layout
   preview [filter] [--png]    draw the screens as SVG, to look at them without Figma (filter: start of a layer name)
-                              --png also makes PNG files, with Chrome, Chromium or Edge (or the one in CHROME_PATH)`;
+                              --png also makes PNG files, with Chrome, Chromium or Edge (or the one in CHROME_PATH)
+  view [--port 4680]          open the mockups in the browser: every page, the clickable prototype, redrawn at each change`;
 const args = process.argv.slice(2), flags = {}, rest = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '-v') flags.verbose = true;
@@ -30,6 +32,7 @@ const [command, ...params] = rest;
 const DIR = resolve(flags.dir || (existsSync('figma.json') ? '.' : 'design/figma'));
 const at = (...p) => join(DIR, ...p);
 function die(m) { console.error('✗ ' + m); process.exit(1); }
+const stop = (m) => { throw new Error(m); }; // for what the viewer also runs: it shows the message and goes on
 
 // ---------- build ----------
 const AsyncFunction = (async () => {}).constructor;
@@ -37,7 +40,7 @@ const indent = (s) => s.replace(/^(?=.)/gm, '    ');
 const FINISH = '    await finish();\n';
 function assemble(cfg, step) {
   const runtime = (n) => readFileSync(join(HERE, 'runtime', n + '.js'), 'utf8');
-  const include = (src) => src.replace(/^[ \t]*\/\/ @include (\S+)[ \t]*$/gm, (_, n) => { const f = at('steps', n + '.js'); if (!existsSync(f)) die(`steps/${step.id}.js: // @include ${n}: steps/${n}.js does not exist`); return readFileSync(f, 'utf8').trimEnd(); });
+  const include = (src) => src.replace(/^[ \t]*\/\/ @include (\S+)[ \t]*$/gm, (_, n) => { const f = at('steps', n + '.js'); if (!existsSync(f)) stop(`steps/${step.id}.js: // @include ${n}: steps/${n}.js does not exist`); return readFileSync(f, 'utf8').trimEnd(); });
   const body = step.builtin ? runtime(step.builtin) : indent(include(readFileSync(at('steps', step.id + '.js'), 'utf8')));
   const { file, steps, pairs, fontFamilies, maxPages, tokens, boards, icons, links, cssPrefix, scopes, ...common } = cfg;
   const config = { ...common, ...(step.builtin === 'foundations' ? { maxPages, tokens, boards, icons, cssPrefix, scopes } : step.builtin === 'links' ? { links } : {}) };
@@ -90,7 +93,7 @@ function build(quiet) {
   }
   const orphans = readdirSync(at('scripts')).filter((f) => f.endsWith('.js') && !cfg.steps.some((s) => s.id + '.js' === f));
   if (orphans.length) console.log('! scripts/ also holds files of steps that are no longer in figma.json: ' + orphans.join(', '));
-  if (problems.length) die(problems.join('\n✗ '));
+  if (problems.length) stop(problems.join('\n✗ '));
   if (existsSync(at('README.md'))) { // the table of steps, for the person who runs them
     const fr = cfg.locale === 'fr', cell = (s) => String(s).replace(/\|/g, '\\|');
     const table = [fr ? '| Étape | Fichier à coller | État |' : '| Step | File to paste | Status |', '|---|---|---|', ...cfg.steps.map((s) => `| ${cell(s.title)} | \`scripts/${s.id}.js\` | ${cell(s.status || (fr ? 'à lancer' : 'to run'))} |`)].join('\n');
@@ -182,10 +185,27 @@ async function check() {
   if (bad) process.exitCode = 1;
 }
 
-// ---------- preview ----------
-async function preview() {
+// ---------- preview and view ----------
+async function drawSteps() { // all the steps in one fake file, up to the first error
   const cfg = build(true), mock = createFigma({ families: cfg.fontFamilies, maxPages: cfg.maxPages || Infinity });
-  for (const { id } of cfg.steps) { const r = await run(mock, id); if (r.error) die(`${id}: ${r.last}${where(id, r.stack)}`); }
+  for (const { id } of cfg.steps) { const r = await run(mock, id); if (r.error) return { cfg, mock, error: `${id}: ${r.last}${where(id, r.stack)}` }; }
+  return { cfg, mock, error: null };
+}
+async function view() {
+  const port = flags.port === undefined ? null : Number(flags.port); if (port !== null && !(Number.isInteger(port) && port >= 0 && port < 65536)) stop('--port: a number from 0 to 65535');
+  loadConfig(DIR); // a missing or broken project is said here, not in the browser
+  const draw = async () => {
+    const { cfg, mock, error } = await drawSteps(), drawings = drawAll(mock, { links: true });
+    return {
+      error, file: cfg.file, locale: cfg.locale, fonts: fontsUrl(mock), steps: cfg.steps.length, problems: error ? [] : mock.problems(),
+      pages: mock.pages.map((p) => ({ name: p.name, frames: drawings.filter((d) => d.page === p.name).map(({ page, ...d }) => d), flows: p.flowStartingPoints.map((s) => ({ name: s.name, to: (p.children.find((n) => n.id === s.nodeId) || {}).name })) })),
+    };
+  };
+  const url = await startViewer({ draw, dir: DIR, port });
+  console.log(`✓ ${url}\nOpen it in a browser. The page follows steps/, icons/ and figma.json. Ctrl + C to stop.`);
+}
+async function preview() {
+  const { mock, error } = await drawSteps(); if (error) stop(error);
   const files = writePreview(mock, at('.cache', 'preview'), params.join(' '));
   if (!files.length) die('No layer starts with « ' + params.join(' ') + ' ».');
   for (const f of flags.png ? await toPng(files) : files) console.log(f);
@@ -220,6 +240,6 @@ async function icons() {
   if (failed.length) die(`Not found in ${set}: ${failed.join(', ')}`);
 }
 
-const COMMANDS = { init, icons, build: () => build(), check, test, preview };
+const COMMANDS = { init, icons, build: () => build(), check, test, preview, view };
 if (!COMMANDS[command]) { console.log(HELP); process.exit(command ? 1 : 0); }
 try { await COMMANDS[command](); } catch (e) { die(flags.verbose ? e.stack : e.message); }

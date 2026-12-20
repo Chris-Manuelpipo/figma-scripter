@@ -68,4 +68,5 @@ is made of plain shapes with one colour. Use one set for the whole product.
 - `flows`: starting points of the prototype.
 
 The link goes on the layer that has the same name as its text (a whole card, a menu row), or else on the
-component instance that holds the text. Links only work inside one page: this is a limit of Figma.
+component instance that holds the text. A button nested in another component, like the two buttons of a
+dialog, gets a transparent zone named `link: …` above it: if you move the button, move its zone too. Links only work inside one page: this is a limit of Figma.

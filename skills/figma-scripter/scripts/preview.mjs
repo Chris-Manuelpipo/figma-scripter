@@ -1,4 +1,4 @@
-// Draws the document of the fake Figma as SVG files: one per screen and one per section.
+// Draws the document of the fake Figma as SVG: one drawing per screen and one per section.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFile, spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -8,8 +8,9 @@ import { pathToFileURL } from 'node:url';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const WEIGHT = { regular: 400, medium: 500, semibold: 600, bold: 700, extrabold: 800 };
 
-export function writePreview(mock, dir, filter) {
-  const { raw } = mock; let clips = 0;
+/** [{ page, name, x, y, width, height, svg }]: the top-level layers, in the order of the pages. With links, what can be clicked carries data-to. */
+export function drawAll(mock, { links = false } = {}) {
+  const { raw } = mock; let top = 0, clips = 0, siblings = [];
   mock.compute();
   const color = (paints) => {
     const p = (paints || []).filter((x) => x.visible !== false).pop(); if (!p) return null;
@@ -55,17 +56,29 @@ export function writePreview(mock, dir, filter) {
       }
     }
     const kids = r.children.map((k) => draw(k)).join('');
-    if (kids && r.clipsContent) { const id = 'c' + (++clips); parts.push(`<clipPath id="${id}"><path d="${outline(r, 0)}"/></clipPath><g clip-path="url(#${id})">${kids}</g>`); } else parts.push(kids);
-    return `<g transform="translate(${x} ${y})"${r.opacity < 1 ? ` opacity="${r.opacity}"` : ''}>${parts.join('')}</g>`;
+    if (kids && r.clipsContent) { const id = `c${top}-${++clips}`; parts.push(`<clipPath id="${id}"><path d="${outline(r, 0)}"/></clipPath><g clip-path="url(#${id})">${kids}</g>`); } else parts.push(kids);
+    const go = links && (r.reactions || []).flatMap((e) => e.actions || [e.action]).find((a) => a && a.type === 'NODE'), dest = go && siblings.find((s) => raw(s).id === go.destinationId);
+    if (dest) parts.unshift(`<rect class="hit" width="${r.width}" height="${r.height}" fill="transparent"/>`);
+    return `<g transform="translate(${x} ${y})"${r.opacity < 1 ? ` opacity="${r.opacity}"` : ''}${dest ? ` data-to="${esc(raw(dest).name)}"` : ''}>${parts.join('')}</g>`;
   };
+  return mock.pages.flatMap((p) => (siblings = p.children).map((n) => {
+    const r = raw(n), width = Math.ceil(r.width), height = Math.ceil(r.height); top++; clips = 0;
+    return { page: p.name, name: r.name, x: r.x, y: r.y, width, height, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${draw(n, 0, 0)}</svg>` };
+  }));
+}
+export function fontsUrl(mock) {
   const families = [...new Set([...mock.styles.values()].filter((s) => s.type === 'TEXT').map((s) => s.fontName.family))];
-  const fonts = `<style>@import url('https://fonts.googleapis.com/css2?${families.map((f) => 'family=' + encodeURIComponent(f).replace(/%20/g, '+') + ':wght@400;500;600;700;800').join('&amp;')}&amp;display=swap');</style>`;
+  return families.length ? `https://fonts.googleapis.com/css2?${families.map((f) => 'family=' + encodeURIComponent(f).replace(/%20/g, '+') + ':wght@400;500;600;700;800').join('&')}&display=swap` : '';
+}
+
+export function writePreview(mock, dir, filter) {
+  const url = fontsUrl(mock), fonts = url ? `<style>@import url('${esc(url)}');</style>` : '';
   rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
   const files = [];
-  for (const p of mock.pages) for (const n of p.children) {
-    const r = raw(n); if (filter && !r.name.startsWith(filter)) continue;
-    const w = Math.ceil(r.width), h = Math.ceil(r.height), file = join(dir, `${p.name} - ${r.name}`.replace(/[^\p{L}\p{N} ,._-]/gu, '_') + '.svg');
-    writeFileSync(file, `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${fonts}${draw(n, 0, 0)}</svg>\n`);
+  for (const d of drawAll(mock)) {
+    if (filter && !d.name.startsWith(filter)) continue;
+    const file = join(dir, `${d.page} - ${d.name}`.replace(/[^\p{L}\p{N} ,._-]/gu, '_') + '.svg');
+    writeFileSync(file, d.svg.replace('>', () => '>' + fonts) + '\n');
     files.push(file);
   }
   return files;

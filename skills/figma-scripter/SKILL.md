@@ -72,6 +72,16 @@ node $S preview C1 --png   # then LOOK at the images; without a browser, read th
 Never give the person a script that has not passed `test` and `check`. Look at the preview of every new
 screen: the tests see overflows and missing layers, they do not see that a screen is ugly or empty.
 
+Let the person look too. Start the viewer in the background and give them its address:
+
+```bash
+node $S view               # http://127.0.0.1:4680/ ; every page, the clickable prototype, redrawn when a step changes
+```
+
+It runs until it is stopped. The person can ask for changes on what they see there, before anything is pasted
+in Figma: correcting a step that was not run yet is free. If a step breaks, the page keeps the last good
+drawing and shows the error with its line. Stop it at the end of the work.
+
 ### 6. Hand over one script
 
 Tell the person which file to paste (`design/figma/scripts/<step>.js`), what they should see, and ask for

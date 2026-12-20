@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>figma-scripter</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/app.css">
+<body>
+<header class="bar">
+  <img src="/icon.svg" alt="" width="28" height="28">
+  <h1 id="file"></h1>
+  <p id="status" role="status"></p>
+  <div class="zoom" role="group">
+    <button id="out" type="button">−</button>
+    <button id="fit" type="button"><span id="percent">100 %</span></button>
+    <button id="in" type="button">+</button>
+  </div>
+  <button id="start" class="main" type="button"></button>
+</header>
+<div id="alert" role="alert" hidden></div>
+<main>
+  <nav id="list"></nav>
+  <div id="canvas"><div id="world"></div><p id="hint"></p></div>
+</main>
+<section id="play" hidden>
+  <header class="bar">
+    <button id="back" type="button"></button>
+    <button id="again" type="button"></button>
+    <h2 id="where" aria-live="polite"></h2>
+    <button id="close" type="button"></button>
+  </header>
+  <div id="stage"></div>
+</section>
+<script src="/app.js" type="module"></script>
+</body>
+</html>
