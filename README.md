@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src=".claude-plugin/icon.png" alt="figma-scripter logo" width="140">
+
 # figma-scripter
 
 **Agent skill that lets coding agents design complete Figma mockups, on a free Figma plan.**
