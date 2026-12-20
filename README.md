@@ -4,7 +4,7 @@
 
 **Agent skill that lets coding agents design complete Figma mockups, on a free Figma plan.**
 
-Tokens · components · screens · prototype links — drawn by tested scripts that you paste into Figma.
+Tokens, components, screens and prototype links, drawn by tested scripts that you paste into Figma.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-black.svg)](LICENSE)
 [![Agent Skills](https://img.shields.io/badge/format-Agent%20Skills-black.svg)](https://agentskills.io)
@@ -57,7 +57,7 @@ You now have the mockups of an invented city library: 6 components, 8 screens an
 That is all for Claude Code. Other agents and other methods:
 
 <details>
-<summary><b>Claude Code — older versions (two steps)</b></summary>
+<summary><b>Claude Code, older versions (two steps)</b></summary>
 
 ```
 /plugin marketplace add Chris-Manuelpipo/figma-scripter
@@ -117,19 +117,19 @@ screens and two desktop screens. These images are the previews that the tool dra
 pasted into Figma.
 
 <details open>
-<summary><b>Desktop screen</b> — <a href="examples/city-library/steps/4-librarian-desktop.js">source</a></summary>
+<summary><b>Desktop screen</b> (<a href="examples/city-library/steps/4-librarian-desktop.js">source</a>)</summary>
 
 <img src="docs/images/desktop.png" alt="Table of loans of the librarian" width="760">
 </details>
 
 <details>
-<summary><b>Components with variants and properties</b> — <a href="examples/city-library/steps/2-components.js">source</a></summary>
+<summary><b>Components with variants and properties</b> (<a href="examples/city-library/steps/2-components.js">source</a>)</summary>
 
 <img src="docs/images/components.png" alt="Button, field, badge, tab, empty state and dialog" width="620">
 </details>
 
 <details>
-<summary><b>Colours by role, as Figma variables</b> — <a href="examples/city-library/figma.json">source</a></summary>
+<summary><b>Colours by role, as Figma variables</b> (<a href="examples/city-library/figma.json">source</a>)</summary>
 
 <img src="docs/images/colors.png" alt="Board of the colour variables" width="620">
 </details>
@@ -229,7 +229,7 @@ The most useful reports: a script that passed the tests and that Figma refused. 
 
 ## Changelog
 
-**0.1.0** — First version. The example was run step by step in the real Figma, on a free plan.
+**0.1.0**: first version. The example was run step by step in the real Figma, on a free plan.
 
 ## License
 
